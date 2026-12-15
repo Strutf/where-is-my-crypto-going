@@ -102,6 +102,36 @@ def test_stale_data_is_not_predicted(store):
         serve.predict(store, now=last_hour + pd.Timedelta(hours=6))
 
 
+def _train(monkeypatch) -> None:
+    from wimcg.ml import intervals
+
+    monkeypatch.setattr(intervals, "MIN_ROWS", 100)  # só 2 meses de avaliação nos dados sintéticos
+    assert main(["train", "--publish", "--evaluate-from", "2024-12-01", "--last", "2025-01-01"]) == 0
+
+
+def test_stale_manifest_does_not_move_the_forecast_back_in_time(store, monkeypatch):
+    """Visto em 15/12/2026: o manifesto lido logo depois de um commit veio da versão anterior, com
+    uma hora a menos, e a previsão saiu para uma hora cujo resultado de +1 h já era conhecido."""
+    import json
+
+    from wimcg.partitions import format_time, manifest_key
+
+    _train(monkeypatch)
+    last_hour = load_dataset(store, "btc-usdt-1h")["time"].max()
+    key = manifest_key("btc-usdt-1h")
+    manifest = json.loads(store.read(key))
+    store.write(key, json.dumps({**manifest, "end": format_time(last_hour - pd.Timedelta(hours=1))}).encode())
+    rows = serve.predict(store, now=last_hour + pd.Timedelta(hours=1, minutes=5))
+    assert rows["time"].unique().tolist() == [last_hour + pd.Timedelta(hours=1)]
+
+
+def test_late_hours_are_skipped_instead_of_predicted(store, monkeypatch):
+    _train(monkeypatch)
+    last_hour = load_dataset(store, "btc-usdt-1h")["time"].max()
+    late = last_hour + pd.Timedelta(hours=1) + serve.MAX_DELAY + pd.Timedelta(minutes=1)
+    assert serve.predict(store, now=late).empty
+
+
 def test_live_features_match_the_training_table():
     """A hora prevista ao vivo, com só 75 dias de histórico, tem as mesmas variáveis do treino."""
     from wimcg.ml import features, volatility

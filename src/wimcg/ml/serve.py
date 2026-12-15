@@ -41,6 +41,9 @@ HOUR = pd.Timedelta(hours=1)
 HISTORY = timedelta(days=75)
 # Sem uma vela de 1 hora nova há mais que isso, a previsão não é emitida (dados parados).
 MAX_STALENESS = timedelta(hours=3)
+# Uma hora fechada há mais que isso não é mais prevista: a previsão de +1 h sairia perto do
+# resultado, ou depois dele. A coleta roda a cada 15 min, então isso cobre três tentativas.
+MAX_DELAY = timedelta(minutes=50)
 WINDOWS_DAYS = (7, 30)
 
 
@@ -147,12 +150,18 @@ def predict(store: Storage, now: datetime | None = None) -> pd.DataFrame:
         raise RuntimeError("sem velas de 1 hora")
     if now - (issue + HOUR) > MAX_STALENESS:
         raise RuntimeError(f"última vela de 1 hora em {issue:%Y-%m-%d %H}h UTC; previsão não emitida com dados parados")
+    bundle = load_bundle(store)
+    table = recent_table(store, issue)
+    # A hora de partida sai das próprias velas: logo depois de um commit, o Hugging Face pode
+    # devolver o manifesto ainda da versão anterior, com uma hora a menos (visto em 15/12/2026).
+    if not table.empty and table.index.max() > issue:
+        issue = table.index.max()
+    if now - (issue + HOUR) > MAX_DELAY:
+        log.warning("hora %s fechada há mais de %s: não é mais prevista", f"{issue:%Y-%m-%d %H}h", MAX_DELAY)
+        return pd.DataFrame()
     last = _last_time(store, "predictions")
     if last is not None and last >= issue + HOUR:
         return pd.DataFrame()  # esta hora já foi prevista: a tabela nunca é reescrita
-
-    bundle = load_bundle(store)
-    table = recent_table(store, issue)
     if issue not in table.index:
         raise RuntimeError(f"hora {issue} sem vela na tabela de variáveis")
     row = table.loc[[issue]]

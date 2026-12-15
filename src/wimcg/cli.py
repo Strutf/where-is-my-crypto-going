@@ -420,6 +420,7 @@ def cmd_predict(args: argparse.Namespace) -> int:
     write_dataset(store, catalog.get("predictions"), rows, now=now)
     write_catalog(store, list(catalog.DATASETS), now=now)
     store.commit(f"previsões {rows['time'].iloc[0]:%Y-%m-%d %H:%M}Z")
+    log.info("previsões emitidas às %s para a hora que fechou em %s", f"{now:%H:%M}Z", f"{rows['time'].iloc[0]:%Y-%m-%d %H:%M}Z")
     for r in rows.itertuples():
         log.info("+%d h: %s (alta %.0f%%), retorno %+.2f%%, volatilidade %.2f%%", r.horizon_hours, r.direction, 100 * r.prob_up, r.pred_return_pct, r.pred_volatility_pct)
     return 0

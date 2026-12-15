@@ -1,0 +1,49 @@
+name: maintenance
+
+# Manutenção manual do dataset: apaga tabelas inteiras (ou pastas, terminadas em '/') com
+# `wimcg purge`. Uso típico: tirar previsões emitidas com defeito antes de abrir o dataset.
+on:
+  workflow_dispatch:
+    inputs:
+      apagar:
+        description: "Tabelas ou pastas a apagar, separadas por espaço (ex.: predictions verification)"
+        type: string
+      motivo:
+        description: "Motivo, para a mensagem do commit"
+        type: string
+      confirmar:
+        description: "Digite APAGAR para confirmar"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hf-writes
+  cancel-in-progress: false
+
+jobs:
+  purge:
+    if: ${{ inputs.confirmar == 'APAGAR' && inputs.apagar != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      FS_STORAGE: hf
+      FS_HF_REPO: ${{ vars.FS_HF_REPO }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -c requirements-pipeline.txt ".[pipeline,hf]"
+      - name: Apagar
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          APAGAR: ${{ inputs.apagar }}
+          MOTIVO: ${{ inputs.motivo }}
+        # Sem aspas em $APAGAR de propósito: cada nome vira um argumento.
+        run: wimcg purge $APAGAR --reason "$MOTIVO"
