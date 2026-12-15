@@ -209,8 +209,8 @@ Plano:
 
 - **Repositório:** https://github.com/Strutf/where-is-my-crypto-going (público).
 - **API e site:** https://where-is-my-crypto-going.vercel.app (documentação em `/docs`).
-- **Dataset:** https://huggingface.co/datasets/Strutf/where-is-my-crypto-going (público, licença
-  em branco de propósito: os dados têm termos de várias fontes).
+- **Dataset:** https://huggingface.co/datasets/Strutf/where-is-my-crypto-going (público). Licença
+  por tabela desde 15/12/2026 (ver "Licença do dataset").
 - **Configuração no GitHub:** secret `HF_TOKEN` (token fine-grained só deste dataset, chamado
   `wimcg-github`) e variável `FS_HF_REPO`.
 - **Coleta:** o agendamento nativo do `ingest` não disparou nenhuma vez nas primeiras 3h30 do
@@ -455,6 +455,25 @@ do método, versões `v1.2-…`), com a calibração por cima. Entra pela trava 
 treino mensal avalia e treina o próprio `gb_tuned`, então a calibração e a trava passam a se basear
 nele. Antes de trocar, as previsões ao vivo eram do `gb` fixo (versões `v1-20261117` e
 `v1-20261118`); a coluna `model_version` da tabela `predictions` separa os dois períodos.
+
+## Licença do dataset (15/12/2026)
+
+Motivo: um pedido de uso por e-mail (remetente não identificável, uso declarado em "sinais de
+mercado") pedia uma licença explícita ou uma permissão por escrito. Decisão do autor: não dar
+permissão caso a caso e declarar a licença no próprio dataset, **por tabela**, porque nem todos os
+dados são do projeto.
+
+- O que o projeto calcula: CC-BY-4.0. Código: MIT.
+- Coinbase: sujeito aos Market Data Terms of Use; o projeto não concede direitos. A página desses
+  termos devolveu 403 à leitura automática em 15/12/2026: **o autor deve lê-la no navegador** para
+  saber se a redistribuição dos preços no dataset é permitida.
+- alternative.me: citar a fonte de forma visível; uso comercial permitido com atribuição; proibido
+  se passar por eles. Redistribuição não tratada na página do índice (ver também
+  https://alternative.me/terms/, não lida).
+- GDELT: uso e redistribuição livres com citação ao GDELT Project e link para o site (Terms of Use
+  em https://www.gdeltproject.org/about.html). Títulos e endereços das notícias são dos veículos.
+- Na página do dataset: `license: other`, `license_link: LICENSE.md` e a seção "Licenças e fontes",
+  geradas por `src/wimcg/card.py` a cada coleta.
 
 ## Próximos passos
 

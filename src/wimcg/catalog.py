@@ -56,6 +56,9 @@ class Dataset:
     # False para fontes auxiliares: se falharem, a coleta segue e só registra um aviso.
     critical: bool = True
     notes: str = ""
+    # De onde vêm os dados da tabela, para a seção de licenças (chaves de card.SOURCES):
+    # "project" = calculado por este projeto (CC-BY-4.0); as outras são as fontes, com os termos delas.
+    sources: tuple[str, ...] = ("project",)
 
     @property
     def columns(self) -> list[str]:
@@ -69,6 +72,7 @@ class Dataset:
         d = asdict(self)
         d["key"] = list(self.key)
         d["latest_group"] = list(self.latest_group)
+        d["sources"] = list(self.sources)
         return d
 
 
@@ -108,7 +112,8 @@ DATASETS: tuple[Dataset, ...] = (
         "Exchange, minuto a minuto, desde julho de 2015. Minutos sem negociação não têm vela.",
         provider="Coinbase Exchange (API pública de mercado)",
         source_url="https://api.exchange.coinbase.com/products/BTC-USD/candles",
-        license="Dados de mercado públicos da Coinbase; cite a fonte.",
+        license="Dados de mercado da Coinbase, sujeitos aos Market Data Terms of Use dela; este projeto não concede direitos sobre eles.",
+        sources=("coinbase",),
         cadence="1min",
         partition="day",
         key=("time",),
@@ -132,7 +137,8 @@ DATASETS: tuple[Dataset, ...] = (
         "(ganância extrema), calculado diariamente pela alternative.me desde fevereiro de 2018.",
         provider="alternative.me",
         source_url="https://api.alternative.me/fng/",
-        license="Uso livre com atribuição à alternative.me.",
+        license="Índice da alternative.me: citar a fonte de forma visível (regras da alternative.me).",
+        sources=("alternative",),
         cadence="1d",
         partition="year",
         key=("time",),
@@ -153,7 +159,8 @@ DATASETS: tuple[Dataset, ...] = (
         "mínima, fechamento e volume. É o que o gráfico do site lê. Só entram horas fechadas.",
         provider="Where Is My Crypto Going? (a partir de btc-usd-1m)",
         source_url="https://github.com/Strutf/where-is-my-crypto-going",
-        license="Dados de mercado públicos da Coinbase; cite a fonte.",
+        license="Agregação por hora de dados de mercado da Coinbase, sujeitos aos termos dela.",
+        sources=("coinbase",),
         cadence="1h",
         partition="month",
         key=("time",),
@@ -176,7 +183,8 @@ DATASETS: tuple[Dataset, ...] = (
         "alta ou de baixa e a distância até o pico do último ano. Descreve, não prevê.",
         provider="Where Is My Crypto Going? (a partir de btc-usd-1h)",
         source_url="https://github.com/Strutf/where-is-my-crypto-going",
-        license="MIT",
+        license="CC-BY-4.0 para o que o projeto calcula; os preços vêm da Coinbase e seguem os termos dela.",
+        sources=("project", "coinbase"),
         cadence="1h",
         partition="month",
         key=("time",),
@@ -205,7 +213,8 @@ DATASETS: tuple[Dataset, ...] = (
         "nas escalas de 1 h e 24 h, detectadas a partir das velas de 1 minuto.",
         provider="Where Is My Crypto Going?",
         source_url="https://github.com/Strutf/where-is-my-crypto-going",
-        license="MIT",
+        license="CC-BY-4.0 para o que o projeto calcula; os preços vêm da Coinbase e seguem os termos dela.",
+        sources=("project", "coinbase"),
         cadence="evento",
         partition="year",
         key=("time", "scale_hours"),
@@ -230,7 +239,8 @@ DATASETS: tuple[Dataset, ...] = (
         "movimento, com a fase em relação ao movimento e categorias de causa por palavras-chave.",
         provider="GDELT Project (DOC 2.0 API)",
         source_url="https://api.gdeltproject.org/api/v2/doc/doc",
-        license="GDELT: uso livre com citação. Os títulos pertencem aos veículos originais.",
+        license="Dados do GDELT: citar o GDELT Project. Títulos e endereços pertencem aos veículos.",
+        sources=("gdelt", "outlets", "project"),
         cadence="evento",
         partition="year",
         key=("move_time", "scale_hours", "url"),
@@ -258,7 +268,8 @@ DATASETS: tuple[Dataset, ...] = (
         "(juros, bolsas, regulação, ataques hackers, guerras, sanções, incerteza).",
         provider="GDELT Project (GKG 2.1): Google BigQuery no histórico, arquivos brutos ao vivo",
         source_url="https://www.gdeltproject.org/data.html#rawdatafiles",
-        license="GDELT: uso livre com citação.",
+        license="Contagens calculadas pelo projeto (CC-BY-4.0) a partir do GDELT: citar o GDELT Project.",
+        sources=("project", "gdelt"),
         cadence="1h",
         partition="month",
         key=("time",),
@@ -293,7 +304,8 @@ DATASETS: tuple[Dataset, ...] = (
         "ligada.",
         provider="GDELT Project (GKG 2.1, arquivos brutos)",
         source_url="https://www.gdeltproject.org/data.html#rawdatafiles",
-        license="GDELT: uso livre com citação. Os títulos pertencem aos veículos originais.",
+        license="Dados do GDELT: citar o GDELT Project. Títulos e endereços pertencem aos veículos.",
+        sources=("gdelt", "outlets"),
         cadence="15min",
         # Por dia, para o arquivo regravado a cada hora ser pequeno.
         partition="day",
@@ -330,7 +342,8 @@ DATASETS: tuple[Dataset, ...] = (
         "simples conhecidas no mesmo instante. Cada hora é prevista uma única vez e nunca reescrita.",
         provider="Where Is My Crypto Going?",
         source_url="https://github.com/Strutf/where-is-my-crypto-going",
-        license="MIT. Previsões experimentais de pesquisa: não são recomendação de investimento.",
+        license="CC-BY-4.0. Previsões experimentais de pesquisa, não são recomendação de investimento; os preços de partida vêm da Coinbase.",
+        sources=("project", "coinbase"),
         cadence="1h",
         partition="month",
         key=("time", "horizon_hours"),
@@ -365,7 +378,8 @@ DATASETS: tuple[Dataset, ...] = (
         "referências simples (sempre alta, inverter a última direção, persistência).",
         provider="Where Is My Crypto Going?",
         source_url="https://github.com/Strutf/where-is-my-crypto-going",
-        license="MIT",
+        license="CC-BY-4.0; os preços vêm da Coinbase e seguem os termos dela.",
+        sources=("project", "coinbase"),
         cadence="1h",
         partition="month",
         key=("time", "horizon_hours"),

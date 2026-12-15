@@ -64,3 +64,23 @@ def test_dataset_card_lists_every_table_and_does_not_change_between_runs(tmp_pat
     store.write(manifest_key("btc-usd-1m"), json.dumps({"start": "2015-07-20T00:00:00Z", "end": format_time(END + timedelta(hours=1))}).encode())
     write_catalog(store, list(catalog.DATASETS), now=END + timedelta(hours=1))
     assert store.read("README.md").decode() == text
+
+
+
+def test_dataset_card_states_the_license_of_each_table(tmp_path):
+    from wimcg import card
+    from wimcg.pipeline.writer import write_catalog
+
+    store = LocalStorage(tmp_path)
+    write_catalog(store, list(catalog.DATASETS), now=END)
+    text = store.read(card.KEY).decode()
+    front = text.split("---")[1]
+    assert "license: other" in front and f"license_link: {card.LICENSE_KEY}" in front
+    assert "## Licenças e fontes" in text and "CC-BY-4.0" in text
+    for ds in catalog.DATASETS:
+        assert f"| `{ds.id}` |" in text  # cada tabela aparece na tabela de licenças
+        assert all(k in card.SOURCES for k in ds.sources)
+    # A Coinbase nunca aparece como dado aberto, e o GDELT exige citação com link.
+    assert "não concede nenhum direito" in text and "https://www.gdeltproject.org/" in text
+    lic = store.read(card.LICENSE_KEY).decode()
+    assert lic.startswith("# Where Is My Crypto Going?") and "| `btc-usd-1m` |" in lic

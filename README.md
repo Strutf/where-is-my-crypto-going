@@ -278,8 +278,18 @@ Future Space (ver [`.env.example`](.env.example)).
 
 ## Licença
 
-O código é distribuído sob a licença [MIT](LICENSE). Os dados mantêm os termos de cada fonte:
+O código é distribuído sob a licença [MIT](LICENSE). Os dados seguem a licença das fontes de cada
+tabela, descrita na [página do dataset](https://huggingface.co/datasets/Strutf/where-is-my-crypto-going)
+(seção "Licenças e fontes", gerada por `src/wimcg/card.py`):
 
-- Coinbase: dados de mercado públicos;
-- alternative.me: uso livre com atribuição;
-- GDELT: uso livre com citação. Os títulos das notícias pertencem aos veículos originais.
+- o que o projeto calcula (grandes movimentos, estado do mercado, contagens de notícias por hora,
+  previsões, verificações, modelos e relatórios): [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/);
+- preços e volumes da Coinbase: sujeitos aos
+  [Market Data Terms of Use](https://www.coinbase.com/legal/market_data) da Coinbase; o projeto não
+  concede direitos sobre eles;
+- Fear & Greed: [regras da alternative.me](https://alternative.me/crypto/fear-and-greed-index/),
+  que exigem citar a fonte de forma visível;
+- GDELT: uso e redistribuição livres com citação ao [GDELT Project](https://www.gdeltproject.org/)
+  e link para o site. Os títulos das notícias pertencem aos veículos originais.
+
+**Nada aqui é recomendação de investimento.**

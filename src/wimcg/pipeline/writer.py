@@ -176,3 +176,6 @@ def write_catalog(storage: Storage, datasets: list[Dataset], now: datetime | Non
     text = card.render(datasets, {e["id"]: e["coverage"]["start"] for e in entries}).encode()
     if storage.read(card.KEY) != text:
         storage.write(card.KEY, text)
+    lic = card.render_license(datasets).encode()
+    if storage.read(card.LICENSE_KEY) != lic:
+        storage.write(card.LICENSE_KEY, lic)
