@@ -1,0 +1,87 @@
+name: migrate-binance
+
+# Troca da fonte de preço, da Coinbase para a Binance (15/12/2026, ver docs/contexto.md). Roda uma
+# vez, à mão. Os termos da Coinbase não permitem redistribuir os dados nem o que deriva deles, e os
+# da alternative.me não autorizam redistribuir o Fear & Greed. Em ordem:
+#   1. apaga as tabelas da Coinbase e tudo o que saiu delas (estado do mercado, grandes movimentos,
+#      previsões, verificações e modelos) e o Fear & Greed;
+#   2. carrega o histórico de 1 minuto da Binance desde 17/08/2017;
+#   3. recalcula os derivados; as notícias de movimentos que deixaram de existir saem junto;
+#   4. junta o histórico do repositório num único commit e apaga de vez os arquivos antigos.
+# Depois dele, rode o workflow train para publicar o modelo treinado com os dados novos.
+on:
+  workflow_dispatch:
+    inputs:
+      confirmar:
+        description: "Digite MIGRAR para confirmar (apaga dados e o histórico do dataset de forma irreversível)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+# Mesmo grupo da coleta e do treino: nada mais grava no Hugging Face enquanto isto roda.
+concurrency:
+  group: hf-writes
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    if: ${{ inputs.confirmar == 'MIGRAR' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      FS_STORAGE: hf
+      FS_HF_REPO: ${{ vars.FS_HF_REPO }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+      # Instalação sem o token no ambiente: código de terceiros não consegue lê-lo.
+      - run: pip install -c requirements-pipeline.txt ".[pipeline,hf]"
+      - name: Arquivos antes
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          python - <<'EOF'
+          import collections, os
+          from huggingface_hub import HfApi
+          files = HfApi(token=os.environ["HF_TOKEN"]).list_repo_files(os.environ["FS_HF_REPO"], repo_type="dataset")
+          folders = collections.Counter("/".join(f.split("/")[:2]) if "/" in f else f for f in files)
+          for name, n in sorted(folders.items()):
+              print(f"{n:>6}  {name}")
+          EOF
+      - name: Apagar os dados da Coinbase, os derivados e o Fear & Greed
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: >
+          wimcg purge btc-usd-1m btc-usd-1h market-state big-moves predictions verification fear-greed models/
+          --reason "troca da fonte de preço para a Binance (termos da Coinbase) e Fear & Greed fora do dataset (termos da alternative.me)"
+      - name: Histórico da Binance
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: wimcg backfill btc-usdt-1m --start 2017-08-17
+      - name: Recalcular os derivados
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: wimcg derive --full
+      - name: Compactar o histórico e apagar os arquivos antigos
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: wimcg hf-clean --apply --message "Dados com preços da Binance (histórico anterior removido)"
+      - name: Arquivos depois
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          python - <<'EOF'
+          import collections, os
+          from huggingface_hub import HfApi
+          files = HfApi(token=os.environ["HF_TOKEN"]).list_repo_files(os.environ["FS_HF_REPO"], repo_type="dataset")
+          folders = collections.Counter("/".join(f.split("/")[:2]) if "/" in f else f for f in files)
+          for name, n in sorted(folders.items()):
+              print(f"{n:>6}  {name}")
+          EOF

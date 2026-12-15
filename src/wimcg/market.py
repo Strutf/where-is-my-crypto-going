@@ -27,7 +27,7 @@ VOL_HOURS = 24
 YEAR_HOURS = 365 * 24
 MA_SHORT_HOURS = 50 * 24
 MA_LONG_HOURS = 200 * 24
-# Uma janela vale quando tem pelo menos esta fração das horas (a Coinbase já ficou fora do ar).
+# Uma janela vale quando tem pelo menos esta fração das horas (a corretora pode ficar fora do ar).
 MIN_FRACTION = 0.9
 # O percentil já é publicado com 90 dias de histórico.
 MIN_PERCENTILE_HOURS = 90 * 24

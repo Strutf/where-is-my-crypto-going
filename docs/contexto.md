@@ -30,7 +30,9 @@ acordos de paz.
 - **Binance:** a API ao vivo bloqueia endereços dos EUA, onde rodam os servidores do GitHub
   Actions. O arquivo histórico público (data.binance.vision) funciona. **Decisão:** o preço vem
   da Coinbase, que funciona dos servidores do GitHub (testado) e tem velas de 1 min desde julho
-  de 2015, com até 300 por requisição.
+  de 2015, com até 300 por requisição. **Revista em 15/12/2026:** os termos da Coinbase não
+  permitem o uso do projeto, e o preço passou a vir do Binance Vision, com o data-api.binance.vision
+  para o dia corrente (ver "Troca da fonte de preço").
 - **Coinbase:** daqui (Brasil) o download faz ~1 requisição/s, e 14 meses de velas levaram
   ~20 min. Dos servidores do GitHub (EUA) deve ser mais rápido.
 - **Fear & Greed (alternative.me):** histórico diário desde fev/2018, sem chave.
@@ -474,6 +476,70 @@ dados são do projeto.
   em https://www.gdeltproject.org/about.html). Títulos e endereços das notícias são dos veículos.
 - Na página do dataset: `license: other`, `license_link: LICENSE.md` e a seção "Licenças e fontes",
   geradas por `src/wimcg/card.py` a cada coleta.
+
+## Troca da fonte de preço: Coinbase → Binance (15/12/2026)
+
+**Motivo.** O autor colou os Market Data Terms of Use da Coinbase. Sem consentimento por escrito,
+eles proíbem redistribuir ou exibir os dados de mercado e as obras derivadas deles, criar
+aplicações para usuários finais com eles e usá-los para treinar ou validar modelos de IA. Isso
+atingia o dataset público, o site e o treino. A Coinbase foi escolhida em 2026-11 sem a leitura
+desses termos: erro de processo, que passou a ser regra no CLAUDE.md (ler os termos antes de
+depender de uma fonte). O dataset foi deixado privado pelo autor no mesmo dia.
+
+**Alternativas lidas.** Os termos de dados de mercado da Gemini limitam o uso a fins pessoais ou
+internos e exigem contrato para redistribuir. Os da Kraken e da Bitstamp não foram encontrados na
+busca. O **Binance Vision** publica o histórico sob CC BY-NC-SA 4.0 (Binance Vision Dataset Terms,
+versão 1.0, de 26/08/2026):
+
+- permite uso não comercial, incluindo "academic research, non-monetized open educational projects"
+  e "non-commercial open-source data science evaluations" (4.1);
+- exige crédito ao Binance Vision e a mesma licença em derivados redistribuídos (4.5), e diz que
+  dados "derived from, calculated with, or extracted from the Datasets (including charts, models,
+  and derivative analytical indicators)" seguem esses termos (2.4);
+- proíbe distribuir sinais "for direct or indirect compensation" (4.2) e insinuar apoio da Binance
+  (8.2);
+- prevalece sobre os Termos de Uso gerais da Binance no que trata (1.5).
+
+**Termos gerais da Binance** (versão da Binance Brasil, de 05/10/2026, colada pelo autor): a
+licença da "PI da Binance" é só para uso pessoal não comercial (25), e é proibido copiar,
+redistribuir ou criar obras derivadas dela (27.m) ou usar robôs para obter o que não foi
+"disponibilizado propositalmente" (27.j). Os arquivos do Binance Vision ficam fora disso pela
+cláusula 1.5 dos termos do Vision. **Zona cinzenta que resta:** as velas do dia corrente vêm do
+endereço público de dados de mercado (data-api.binance.vision), feito para acesso automatizado,
+mas sem licença própria declarada. Para reduzir isso, a coleta relê os dois últimos dias, e as
+velas ao vivo são trocadas pelas do arquivo diário do Vision quando ele sai (no dia seguinte).
+Ficam fora do Vision só as últimas ~24 h e as previsões emitidas a partir delas.
+
+**Testes do Actions** (`binance-probe.yml`, 15/12/2026): arquivos mensais e diários do Vision e o
+data-api responderam com 200 dos servidores do GitHub; a API principal (api.binance.com) devolveu
+451 (recusa os EUA) e não é usada. Os horários dos arquivos passam de milissegundos para
+microssegundos em 2025 (tratado no conector).
+
+**Fear & Greed.** Os termos gerais da alternative.me proíbem "reproduce, duplicate, copy, sell,
+resell or exploit any portion of the Service without express written permission", e a página do
+índice só exige crédito ao exibir, sem tratar de redistribuição. A tabela `fear-greed` saiu do
+dataset. Os modelos publicados não a usam; a pesquisa local a baixa direto da fonte (`wimcg
+ml-data`). Para voltar ao dataset, seria preciso permissão por escrito (support@alternative.me).
+
+**O que mudou:**
+
+- tabelas `btc-usd-1m` e `btc-usd-1h` trocadas por `btc-usdt-1m` e `btc-usdt-1h`, desde
+  17/08/2017 (início do par na Binance; antes, julho de 2015);
+- estado do mercado, grandes movimentos, previsões, verificações e modelos apagados e refeitos com
+  os preços novos. **Exceção à regra de nunca reescrever `predictions`:** o registro público das
+  previsões recomeça do zero, porque as antigas derivavam dos dados da Coinbase;
+- as notícias dos movimentos (`move-news`) só ficam para os movimentos que continuam existindo
+  com os preços novos;
+- licenças: o que deriva dos preços passa de CC-BY-4.0 para CC BY-NC-SA 4.0; as contagens de
+  notícias continuam em CC-BY-4.0;
+- `FEATURE_VERSION` passa a 2 (versões dos modelos `v2.…`);
+- o histórico do repositório do dataset é compactado num único commit, e os arquivos antigos são
+  apagados de vez (`wimcg hf-clean --apply`, no workflow `migrate-binance.yml`).
+
+**Pendente:** os números de pesquisa no README, no site e em `research/results/` foram calculados
+com os preços da Coinbase e precisam ser refeitos com os da Binance (`wimcg ml-data && wimcg
+ml-eval && wimcg ml-report`). O histórico do repositório do código no GitHub continua com esses
+relatórios antigos (só números agregados, nenhum preço).
 
 ## Próximos passos
 

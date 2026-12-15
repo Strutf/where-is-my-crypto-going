@@ -1,4 +1,9 @@
-"""Tabelas do dataset público no Hugging Face usadas no treino, baixadas para `data/hf/`."""
+"""Tabelas usadas na pesquisa, baixadas para `data/hf/`.
+
+As do dataset vêm do Hugging Face. O Fear & Greed não fica no dataset (os termos da alternative.me
+não autorizam redistribuir os valores): é baixado direto da fonte, só para uso local, com crédito
+à alternative.me.
+"""
 
 from __future__ import annotations
 
@@ -7,7 +12,8 @@ from pathlib import Path
 
 import pandas as pd
 
-TABLES = ("btc-usd-1h", "market-state", "fear-greed", "gkg-hourly")
+TABLES = ("btc-usdt-1h", "market-state", "gkg-hourly")
+FEAR_GREED = "fear-greed"
 DEFAULT_REPO = "Strutf/where-is-my-crypto-going"
 DEFAULT_DIR = Path("data/hf")
 
@@ -26,7 +32,22 @@ def download(dest: Path = DEFAULT_DIR, repo: str | None = None) -> str:
         allow_patterns=[f"parquet/{t}/*" for t in TABLES],
     )
     (dest / "REVISION").write_text(revision + "\n")
+    download_fear_greed(dest)
     return revision
+
+
+def download_fear_greed(dest: Path = DEFAULT_DIR) -> None:
+    """Histórico inteiro do Fear & Greed, da API da alternative.me, em `parquet/fear-greed/`."""
+    from datetime import UTC, datetime
+
+    from wimcg.pipeline.connectors.feargreed import fear_greed
+    from wimcg.pipeline.http import make_client
+
+    with make_client() as client:
+        df = fear_greed(client, datetime(2018, 1, 1, tzinfo=UTC), datetime.now(UTC))
+    out = dest / "parquet" / FEAR_GREED
+    out.mkdir(parents=True, exist_ok=True)
+    df.to_parquet(out / "all.parquet", index=False)
 
 
 def revision(dest: Path = DEFAULT_DIR) -> str | None:

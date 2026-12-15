@@ -131,9 +131,9 @@ def recent_table(store: Storage, issue: pd.Timestamp) -> pd.DataFrame:
 
     start = (issue - HISTORY).to_pydatetime()
     table, _ = features.build(
-        load_dataset(store, "btc-usd-1h", start=start),
+        load_dataset(store, "btc-usdt-1h", start=start),
         load_dataset(store, "market-state", start=start),
-        load_dataset(store, "fear-greed"),
+        features.NO_FEAR_GREED,
         load_dataset(store, "gkg-hourly", start=start),
     )
     return volatility.add_columns(table)
@@ -142,7 +142,7 @@ def recent_table(store: Storage, issue: pd.Timestamp) -> pd.DataFrame:
 def predict(store: Storage, now: datetime | None = None) -> pd.DataFrame:
     """Previsões da última hora fechada; vazio se ela já foi prevista."""
     now = pd.Timestamp(now or datetime.now(UTC))
-    issue = _last_time(store, "btc-usd-1h")  # início da última hora fechada
+    issue = _last_time(store, "btc-usdt-1h")  # início da última hora fechada
     if issue is None:
         raise RuntimeError("sem velas de 1 hora")
     if now - (issue + HOUR) > MAX_STALENESS:
@@ -200,7 +200,7 @@ def verify(store: Storage, now: datetime | None = None, days: int = 35) -> pd.Da
     preds = load_dataset(store, "predictions", start=start)
     if preds.empty:
         return pd.DataFrame()
-    hourly = load_dataset(store, "btc-usd-1h", start=start - timedelta(days=2), columns=["time", "close"])
+    hourly = load_dataset(store, "btc-usdt-1h", start=start - timedelta(days=2), columns=["time", "close"])
     close = hourly.set_index("time")["close"].sort_index()
     close = close.reindex(pd.date_range(close.index[0], close.index[-1], freq="h")).ffill(limit=features.MAX_FILL_HOURS)
     log_close = np.log(close)

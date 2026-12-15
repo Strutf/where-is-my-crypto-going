@@ -40,7 +40,7 @@ def last_full_month(now: datetime | None = None) -> str:
 
 
 def build_table() -> tuple[pd.DataFrame, dict[str, list[str]]]:
-    table, groups = features.build(data.load("btc-usd-1h"), data.load("market-state"), data.load("fear-greed"), data.load("gkg-hourly"))
+    table, groups = features.build(data.load("btc-usdt-1h"), data.load("market-state"), data.load("fear-greed"), data.load("gkg-hourly"))
     TABLE.parent.mkdir(parents=True, exist_ok=True)
     table.to_parquet(TABLE)
     GROUPS_FILE.write_text(json.dumps({"groups": groups, "revision": data.revision()}, indent=1))

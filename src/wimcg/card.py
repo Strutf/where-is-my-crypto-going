@@ -3,10 +3,10 @@
 São regravados junto com o catálogo. Só trazem informação estável (o início de cada tabela, não
 o fim), para os arquivos não mudarem a cada coleta.
 
-Licenças (decididas em 18/11/2026, ver docs/contexto.md): o que o projeto calcula fica sob
-CC-BY-4.0; os dados de terceiros seguem os termos de cada fonte, e o projeto não concede direitos
-sobre eles. Os termos citados em `SOURCES` foram lidos nas páginas das fontes em 15/12/2026; a
-página de termos de dados de mercado da Coinbase não pôde ser lida automaticamente.
+Licenças (ver docs/contexto.md, 15/12/2026): o que deriva dos preços do Binance Vision fica sob
+CC BY-NC-SA 4.0, como a licença dele exige; o resto do que o projeto calcula fica sob CC-BY-4.0;
+os dados de terceiros seguem os termos de cada fonte. Os termos citados em `SOURCES` foram lidos
+nas páginas das fontes em 15/12/2026.
 """
 
 from __future__ import annotations
@@ -21,29 +21,27 @@ LICENSE_KEY = "LICENSE.md"
 SOURCES = {
     "project": {
         "name": "Where Is My Crypto Going? (este projeto)",
-        "terms": "Creative Commons Attribution 4.0 (CC-BY-4.0)",
-        "url": "https://creativecommons.org/licenses/by/4.0/",
-        "rule": "uso livre, inclusive comercial, com crédito ao projeto (Victor Miranda Florido, "
-        f"*Where Is My Crypto Going?*, {REPO}) e indicação de mudanças. Vale para o que o projeto "
-        "calcula: grandes movimentos, estado do mercado, contagens de notícias por hora, previsões, "
-        "verificações, modelos e relatórios.",
+        "terms": "CC BY-NC-SA 4.0 ou CC-BY-4.0, conforme a tabela",
+        "url": None,
+        "rule": "crédito ao projeto (Victor Miranda Florido, *Where Is My Crypto Going?*, "
+        f"{REPO}) e indicação de mudanças. O que deriva dos preços (velas por hora, estado do "
+        "mercado, grandes movimentos, previsões, verificações e modelos) fica sob "
+        "[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), como a licença do "
+        "Binance Vision exige: uso não comercial e a mesma licença nos derivados. O resto (contagens "
+        "de notícias por hora) fica sob [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/).",
     },
-    "coinbase": {
-        "name": "Coinbase Exchange",
-        "terms": "Market Data Terms of Use",
-        "url": "https://www.coinbase.com/legal/market_data",
-        "rule": "os preços e volumes vêm da API pública de dados de mercado da Coinbase, cujo uso está "
-        "sujeito a esses termos. **Este projeto não concede nenhum direito sobre esses dados**: leia os "
-        "termos da Coinbase antes de reutilizá-los.",
-    },
-    "alternative": {
-        "name": "alternative.me (Crypto Fear & Greed Index)",
-        "terms": "regras de uso do índice",
-        "url": "https://alternative.me/crypto/fear-and-greed-index/",
-        "rule": "exigem citar a alternative.me de forma visível (ao lado dos dados, quando exibidos); "
-        "permitem uso comercial com essa atribuição; proíbem se passar pela alternative.me ou criar um "
-        "serviço que se confunda com o dela. A página não trata de redistribuição; veja também "
-        "https://alternative.me/terms/.",
+    "binance": {
+        "name": "Binance Vision",
+        "terms": "Binance Vision Dataset Terms e CC BY-NC-SA 4.0",
+        "url": "https://data.binance.vision/Binance_Vision-Terms_of_Use.pdf",
+        "rule": "as velas vêm dos arquivos públicos do Binance Vision, sob a licença "
+        "[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/): só uso não comercial "
+        "(pesquisa acadêmica, projetos educacionais abertos e sem fins lucrativos), crédito ao "
+        "Binance Vision e a mesma licença em qualquer derivado redistribuído. Os termos proíbem, entre "
+        "outros, usar os dados em produtos financeiros comerciais e distribuir sinais em troca de "
+        "pagamento. As velas do dia corrente vêm do endereço público de dados de mercado da Binance "
+        "e são trocadas pelas do arquivo quando ele sai. Este projeto não tem relação com a Binance "
+        "nem é apoiado por ela.",
     },
     "gdelt": {
         "name": "The GDELT Project",
@@ -60,7 +58,7 @@ SOURCES = {
         "dataset guarda só o título e o link, nunca o texto da notícia.",
     },
 }
-_SHORT = {"project": "CC-BY-4.0", "coinbase": "termos da Coinbase", "alternative": "regras da alternative.me", "gdelt": "termos do GDELT", "outlets": "direitos dos veículos"}
+_SHORT = {"project": "crédito ao projeto", "binance": "CC BY-NC-SA 4.0 do Binance Vision", "gdelt": "termos do GDELT", "outlets": "direitos dos veículos"}
 _PARTITION = {"day": "dia", "month": "mês", "year": "ano"}
 _SCHEDULE = {
     "realtime": "coletada a cada 15 min pelo GitHub Actions",
@@ -122,7 +120,7 @@ Cada tabela é uma pasta de arquivos Parquet. Toda tabela tem uma coluna `time`,
 ```python
 import pandas as pd
 
-hourly = pd.read_parquet("hf://datasets/Strutf/where-is-my-crypto-going/parquet/btc-usd-1h")
+hourly = pd.read_parquet("hf://datasets/Strutf/where-is-my-crypto-going/parquet/btc-usdt-1h")
 ```
 
 Também há uma cópia em JSON das tabelas pequenas, lida pelo site: `json/<tabela>/latest.json`
@@ -142,8 +140,8 @@ decisões estão no [repositório]({REPO}).
 
 Florido, V. M. *Where Is My Crypto Going?* {REPO}
 
-E as fontes da tabela usada: The GDELT Project (https://www.gdeltproject.org/), alternative.me
-(Crypto Fear & Greed Index) e Coinbase Exchange.
+E as fontes da tabela usada: Binance Vision (https://data.binance.vision/, CC BY-NC-SA 4.0) e
+The GDELT Project (https://www.gdeltproject.org/).
 """
 
 

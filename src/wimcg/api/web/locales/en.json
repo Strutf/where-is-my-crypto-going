@@ -25,10 +25,11 @@
     "api": "Open API",
     "data": "Data on Hugging Face",
     "code": "Code on GitHub",
-    "author": "Made by"
+    "author": "Made by",
+    "sources": "Price data: Binance Vision (CC BY-NC-SA 4.0). News: The GDELT Project."
   },
   "home": {
-    "btc_label": "Bitcoin · BTC-USD · Coinbase",
+    "btc_label": "Bitcoin · BTC/USDT · Binance",
     "range_label": "Period shown",
     "r1d": "1 day",
     "r7d": "7 days",
@@ -83,8 +84,8 @@
     "p1": "Where Is My Crypto Going? is an open study and research project by Victor Miranda Florido (Universidade Federal Fluminense). It asks a simple question: can public data say where Bitcoin is heading in the next hours? Everything is free to inspect: the data, the code and every forecast ever made.",
     "p2": "The answer so far is mostly no for the direction of the price, and the site shows that openly. The size of the swings, on the other hand, is predictable to a useful degree.",
     "data_h": "Data",
-    "data_price": "Price: BTC-USD candles from Coinbase, minute by minute since July 2015, grouped into hours.",
-    "data_fg": "Sentiment: the Crypto Fear & Greed Index from alternative.me, daily since February 2018.",
+    "data_price": "Price: BTC/USDT candles from Binance Vision, minute by minute since August 2017, grouped into hours (licence CC BY-NC-SA 4.0). USDT is a digital coin pegged to the US dollar, so prices are shown in dollars. This project has no link to Binance.",
+    "data_fg": "Sentiment, in the research only: the Crypto Fear & Greed Index from alternative.me, daily since February 2018. It is not part of the published data or models.",
     "data_news": "News: counts and tone of news about Bitcoin and about world topics (interest rates, markets, regulation, cyber attacks, wars, sanctions), hour by hour since 2015, from the GDELT Project.",
     "data_gap": "Known gap: before 16 November 2026, the hourly news counts come from GDELT's copy in Google BigQuery, which misses whole files in about a quarter of the hours. From that date on, the files are read directly and are complete.",
     "model_h": "How the forecasts are made",

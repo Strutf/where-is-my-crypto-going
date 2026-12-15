@@ -1,6 +1,6 @@
 name: ingest
 
-# Coleta a cada 15 minutos (preço de 1 min e Fear & Greed) e atualiza os grandes movimentos.
+# Coleta a cada 15 minutos (preço de 1 min da Binance e notícias do GDELT) e atualiza os derivados.
 # Como no Future Space, o disparo principal pode vir de fora (cron-job.org chamando
 # workflow_dispatch); o on.schedule fica como reserva.
 on:
@@ -9,13 +9,13 @@ on:
   workflow_dispatch:
     inputs:
       backfill:
-        description: "Opcional: dataset para carregar o histórico (btc-usd-1m, fear-greed ou gkg-hourly). Se preenchido, roda só isso. Com gkg-history, importa history/gkg-hourly.parquet (BigQuery) e ignora as datas."
+        description: "Opcional: dataset para carregar o histórico (btc-usdt-1m, gkg-hourly ou btc-news). Se preenchido, roda só isso. Com gkg-history, importa history/gkg-hourly.parquet (BigQuery) e ignora as datas."
         type: string
         default: ""
       desde:
-        description: "Data inicial do histórico (ex.: 2015-07-20)"
+        description: "Data inicial do histórico (ex.: 2017-08-17, início do BTC/USDT na Binance)"
         type: string
-        default: "2015-07-20"
+        default: "2017-08-17"
       ate:
         description: "Opcional: data final do histórico (ex.: 2017-01-01). Vazio = agora."
         type: string
@@ -83,7 +83,7 @@ jobs:
           BACKFILL: ${{ inputs.backfill }}
         # Depois de uma carga histórica de velas, recalcula tudo; no dia a dia, só o período recente.
         run: |
-          if [ "$BACKFILL" = "btc-usd-1m" ]; then
+          if [ "$BACKFILL" = "btc-usdt-1m" ]; then
             wimcg derive --full
           else
             wimcg derive

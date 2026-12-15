@@ -6,27 +6,51 @@ from datetime import UTC, datetime, timedelta
 import httpx
 import pandas as pd
 
-from wimcg.pipeline.connectors import coinbase, feargreed, gdelt_gkg
+from wimcg.pipeline.connectors import binance, feargreed, gdelt_gkg
 from wimcg.pipeline.http import make_client
 
 
-def test_coinbase_paginates_by_300_minutes_and_deduplicates(monkeypatch):
-    monkeypatch.setattr(coinbase, "PAUSE_SECONDS", 0)
-    requests = []
+def _kline(t: datetime, unit: int, price: float) -> list:
+    """Linha de vela da Binance: horários em milissegundos (unit=1000) ou microssegundos (10**6)."""
+    ts = int(t.timestamp() * unit)
+    return [ts, price, price + 1, price - 1, price + 0.5, 2.0, ts + 60 * unit - 1, 0, 1, 0, 0, 0]
+
+
+def _zip_csv(rows: list[list]) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("x.csv", "\n".join(",".join(str(v) for v in r) for r in rows))
+    return buf.getvalue()
+
+
+def test_binance_uses_monthly_daily_files_and_live_candles(monkeypatch):
+    """Mês fechado do arquivo mensal (milissegundos), dia do arquivo diário (microssegundos) e o
+    dia corrente do endereço ao vivo, sem a vela ainda aberta."""
+    monkeypatch.setattr(binance, "PAUSE_SECONDS", 0)
+    binance._month_cache.clear()
+    now = datetime(2026, 12, 3, 0, 2, 30, tzinfo=UTC)
+    nov30 = datetime(2026, 11, 30, 23, 59, tzinfo=UTC)
+    dec1 = datetime(2026, 12, 1, 12, 0, tzinfo=UTC)
+    seen = []
 
     def handler(request: httpx.Request) -> httpx.Response:
-        requests.append(request.url.params["start"])
-        start = int(datetime.fromisoformat(request.url.params["start"]).timestamp())
-        # Duas velas por página, da mais recente para a mais antiga; a primeira repete a da página anterior.
-        rows = [[start + 60, 1, 3, 2, 2.5, 10], [start, 1, 3, 2, 2.5, 10]]
-        return httpx.Response(200, content=json.dumps(rows))
+        url = str(request.url)
+        seen.append(url.split("/")[-1].split("?")[0])
+        if url.endswith("BTCUSDT-1m-2026-11.zip"):
+            return httpx.Response(200, content=_zip_csv([_kline(nov30, 1000, 100)]))
+        if url.endswith("BTCUSDT-1m-2026-12-01.zip"):
+            return httpx.Response(200, content=_zip_csv([_kline(dec1, 10**6, 200)]))
+        if "data-api" in url:
+            minutes = [datetime(2026, 12, 3, 0, m, tzinfo=UTC) for m in range(3)]  # 00:02 ainda aberta
+            return httpx.Response(200, content=json.dumps([_kline(t, 1000, 300) for t in minutes]))
+        return httpx.Response(404)  # 2026-12-02 ainda sem arquivo diário
 
     with make_client(transport=httpx.MockTransport(handler)) as client:
-        df = coinbase.candles(client, datetime(2025, 1, 1, tzinfo=UTC), datetime(2025, 1, 1, 10, tzinfo=UTC))
-    assert len(requests) == 2  # 600 minutos = 2 páginas de 300
-    assert df["time"].is_monotonic_increasing and df["time"].is_unique
+        df = binance.candles(client, datetime(2026, 11, 30, tzinfo=UTC), now, now=now)
+    assert df["time"].tolist() == [pd.Timestamp(nov30), pd.Timestamp(dec1), pd.Timestamp("2026-12-03 00:00", tz="UTC"), pd.Timestamp("2026-12-03 00:01", tz="UTC")]
+    assert df["close"].tolist() == [100.5, 200.5, 300.5, 300.5]
     assert list(df.columns) == ["time", "open", "high", "low", "close", "volume"]
-    assert df.iloc[0][["open", "high", "low", "close"]].tolist() == [2, 3, 1, 2.5]
+    assert "BTCUSDT-1m-2026-12-02.zip" in seen and "klines" in seen
 
 
 def test_fear_greed_parses_and_filters_by_date():

@@ -1,4 +1,4 @@
-"""Linha de comando: `wimcg update | backfill | derive | moves | news | gkg-sql | gkg-pack | gkg-import | train | predict | verify | ml-data | ml-eval | ml-report | datasets`."""
+"""Linha de comando: `wimcg update | backfill | derive | moves | news | gkg-sql | gkg-pack | gkg-import | train | predict | verify | ml-data | ml-eval | ml-report | purge | hf-clean | datasets`."""
 
 from __future__ import annotations
 
@@ -149,10 +149,10 @@ def _derive_hourly(store, full: bool, now: datetime) -> None:
     from wimcg import market
     from wimcg.pipeline.writer import write_dataset
 
-    ds = catalog.get("btc-usd-1h")
+    ds = catalog.get("btc-usdt-1h")
     full = full or _last_time(store, ds.id) is None
-    start = None if full else _last_time(store, "btc-usd-1m") - timedelta(days=market.RECENT_DAYS)
-    hourly = market.hourly_candles(load_dataset(store, "btc-usd-1m", start=start))
+    start = None if full else _last_time(store, "btc-usdt-1m") - timedelta(days=market.RECENT_DAYS)
+    hourly = market.hourly_candles(load_dataset(store, "btc-usdt-1m", start=start))
     result = write_dataset(store, ds, hourly, now=now)
     log.info("%s: %d horas (%s)", ds.id, result.rows, "histórico inteiro" if full else "período recente")
 
@@ -163,12 +163,12 @@ def _derive_state(store, full: bool, now: datetime) -> None:
     from wimcg.pipeline.writer import write_dataset
 
     ds = catalog.get("market-state")
-    last = _last_time(store, "btc-usd-1h")
+    last = _last_time(store, "btc-usdt-1h")
     if last is None:
         return
     full = full or _last_time(store, ds.id) is None
     start = None if full else last - timedelta(days=market.HISTORY_DAYS)
-    state = market.state(load_dataset(store, "btc-usd-1h", start=start))
+    state = market.state(load_dataset(store, "btc-usdt-1h", start=start))
     if not full:
         state = state[state["time"] >= last - timedelta(days=market.RECENT_DAYS)]
     result = write_dataset(store, ds, state, now=now)
@@ -185,19 +185,46 @@ def _derive_moves(store, full: bool, now: datetime) -> None:
     from wimcg.pipeline.writer import write_dataset
 
     ds = catalog.get("big-moves")
-    last = _last_time(store, "btc-usd-1m")
+    last = _last_time(store, "btc-usdt-1m")
     # Sem nenhum movimento gravado ainda, calcula o histórico inteiro.
     full = full or not store.read(manifest_key(ds.id))
     cutoff = None if full else last - timedelta(days=RECENT_DAYS)
     start = None if full else last - timedelta(days=HISTORY_DAYS)
-    candles = load_dataset(store, "btc-usd-1m", start=start, columns=["time", "close"])
+    candles = load_dataset(store, "btc-usdt-1m", start=start, columns=["time", "close"])
     moves = detect(hourly_close(candles))
     if cutoff is not None:
         moves = moves[moves["time"] >= cutoff]
     write_dataset(store, ds, moves, now=now, replace_from=cutoff or pd.Timestamp(0, tz="UTC"))
+    if full:
+        _prune_move_news(store, moves, now)
     log.info("velas desde %s (%s)", f"{candles['time'].min():%Y-%m-%d}", "histórico inteiro" if full else f"movimentos dos últimos {RECENT_DAYS} dias")
     for scale, g in moves.groupby("scale_hours"):
         log.info("escala %d h: %d movimentos (%d de alta, %d de baixa)", scale, len(g), (g.direction == "up").sum(), (g.direction == "down").sum())
+
+
+def _prune_move_news(store, moves, now: datetime) -> None:
+    """Depois de recalcular todos os movimentos, tira as notícias de movimentos que deixaram de
+    existir (e a marca de "já buscado" deles), para `wimcg news` buscar os novos."""
+    import pandas as pd
+
+    from wimcg.pipeline.writer import write_dataset
+
+    ds = catalog.get("move-news")
+    news = load_dataset(store, ds.id)
+    valid = {(pd.Timestamp(t), int(s)) for t, s in zip(moves["time"], moves["scale_hours"], strict=True)}
+    if not news.empty:
+        keep = [(pd.Timestamp(t), int(s)) in valid for t, s in zip(news["move_time"], news["scale_hours"], strict=True)]
+        kept = news[keep]
+        if len(kept) < len(news):
+            write_dataset(store, ds, kept, now=now, replace_from=pd.Timestamp(0, tz="UTC"))
+            log.info("move-news: %d de %d notícias mantidas (as outras eram de movimentos que sumiram)", len(kept), len(news))
+    raw = store.read(NEWS_DONE_KEY)
+    if raw:
+        done = json.loads(raw)
+        stamps = {f"{t:%Y-%m-%dT%H:%MZ}|{s}" for t, s in valid}
+        still = sorted(k for k in done if k.rsplit("|", 1)[0] in stamps)
+        if len(still) < len(done):
+            store.write(NEWS_DONE_KEY, json.dumps(still).encode())
 
 
 def _derive(args: argparse.Namespace, steps) -> int:
@@ -205,9 +232,9 @@ def _derive(args: argparse.Namespace, steps) -> int:
     from wimcg.pipeline.writer import write_catalog
 
     store = storage_mod.from_env()
-    last = _last_time(store, "btc-usd-1m")
+    last = _last_time(store, "btc-usdt-1m")
     if last is None:
-        _error("sem velas: rode `wimcg backfill btc-usd-1m --start 2015-07-20` antes")
+        _error("sem velas: rode `wimcg backfill btc-usdt-1m --start 2017-08-17` antes")
         return 1
     now = datetime.now(UTC)
     for step in steps:
@@ -465,6 +492,44 @@ def cmd_ml_vol_eval(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_purge(args: argparse.Namespace) -> int:
+    """Apaga tabelas inteiras (ou outras pastas) do armazenamento, num único commit."""
+    from wimcg import storage as storage_mod
+    from wimcg.pipeline.writer import write_catalog
+
+    store = storage_mod.from_env()
+    for name in args.names:
+        prefixes = [name] if "/" in name else [f"parquet/{name}/", f"json/{name}/"]
+        for prefix in prefixes:
+            store.delete(prefix)
+            log.info("apagando %s", prefix)
+    write_catalog(store, list(catalog.DATASETS), now=datetime.now(UTC))
+    store.commit(f"remove {', '.join(args.names)}" + (f": {args.reason}" if args.reason else ""))
+    return 0
+
+
+def cmd_hf_clean(args: argparse.Namespace) -> int:
+    """Hugging Face: junta o histórico num commit e apaga de vez os arquivos grandes órfãos."""
+    from wimcg import storage as storage_mod
+
+    store = storage_mod.from_env()
+    if not isinstance(store, storage_mod.HuggingFaceStorage):
+        _error("hf-clean só vale com FS_STORAGE=hf")
+        return 1
+    refs = store.other_refs()
+    if refs:
+        _warning(f"outros ramos no repositório (podem guardar dados antigos): {', '.join(refs)}")
+    store.squash_history(args.message)
+    log.info("histórico compactado num único commit")
+    orphans = store.orphan_large_files()
+    size = sum(f.size for f in orphans) / 1e6
+    log.info("%d arquivos grandes sem uso (%.0f MB)", len(orphans), size)
+    if orphans and args.apply:
+        store.delete_large_files(orphans)
+        log.info("apagados de vez")
+    return 0
+
+
 def cmd_datasets(args: argparse.Namespace) -> int:
     for ds in catalog.DATASETS:
         print(f"{ds.id:<14} {ds.cadence:<8} {ds.provider}")
@@ -552,6 +617,16 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--first", default="2019-01-01")
     p.add_argument("--last", help="último mês de teste (padrão: o último mês completo)")
     p.set_defaults(func=cmd_ml_vol_eval)
+
+    p = sub.add_parser("purge", help="apaga tabelas inteiras (ou pastas, com '/') do armazenamento")
+    p.add_argument("names", nargs="+", help="ids de tabelas (ex.: btc-usd-1m) ou pastas (ex.: models/)")
+    p.add_argument("--reason", help="motivo, para a mensagem do commit")
+    p.set_defaults(func=cmd_purge)
+
+    p = sub.add_parser("hf-clean", help="Hugging Face: compacta o histórico e lista (ou apaga) os arquivos grandes órfãos")
+    p.add_argument("--message", default="Histórico compactado", help="mensagem do commit único")
+    p.add_argument("--apply", action="store_true", help="apaga de vez os arquivos órfãos (irreversível)")
+    p.set_defaults(func=cmd_hf_clean)
 
     p = sub.add_parser("datasets", help="lista os datasets do catálogo")
     p.set_defaults(func=cmd_datasets)

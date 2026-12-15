@@ -24,7 +24,8 @@ from wimcg import gkg
 
 HORIZONS = (1, 4, 24)
 # Muda quando as variáveis mudam: entra no nome da versão dos modelos publicados.
-FEATURE_VERSION = 1
+# 1 = preços da Coinbase (até 15/12/2026); 2 = preços da Binance.
+FEATURE_VERSION = 2
 HOUR = pd.Timedelta(hours=1)
 # Horas sem negociação ficam com o último preço conhecido (como no estado do mercado).
 MAX_FILL_HOURS = 6
@@ -81,14 +82,20 @@ def market_features(state: pd.DataFrame, index: pd.DatetimeIndex) -> pd.DataFram
     return f
 
 
+# Sem o Fear & Greed (treino e previsão publicados): as variáveis do grupo ficam vazias.
+NO_FEAR_GREED = pd.DataFrame({"time": pd.Series(dtype="datetime64[ns, UTC]"), "value": pd.Series(dtype=float)})
+
+
 def sentiment_features(fear_greed: pd.DataFrame, index: pd.DatetimeIndex) -> pd.DataFrame:
     fg = fear_greed[["time", "value"]].copy()
+    fg["time"] = pd.to_datetime(fg["time"], utc=True)
     fg["value"] = pd.to_numeric(fg["value"], errors="coerce")
     # Disponível a partir do dia seguinte ao do valor (ver o comentário do módulo).
     fg["available"] = fg["time"] + pd.Timedelta(days=1)
     fg = fg.sort_values("available")
     fg["change_7d"] = fg["value"] - fg["value"].shift(7)
     decision = pd.DataFrame({"decision": index + HOUR})
+    fg["available"] = fg["available"].astype(decision["decision"].dtype)
     merged = pd.merge_asof(decision, fg[["available", "value", "change_7d"]], left_on="decision", right_on="available")
     f = pd.DataFrame(index=index)
     f["fear_greed"] = merged["value"].to_numpy()

@@ -69,7 +69,7 @@ def _store_with_candles(tmp_path, monkeypatch, close):
     for col in ("open", "high", "low"):
         candles[col] = candles["close"]
     candles["volume"] = 1.0
-    write_dataset(store, catalog.get("btc-usd-1m"), candles)
+    write_dataset(store, catalog.get("btc-usdt-1m"), candles)
     return store
 
 
@@ -96,8 +96,8 @@ def test_recent_run_matches_full_run_and_erases_stale_moves(tmp_path, monkeypatc
 
 def test_recent_run_only_reads_recent_candles(tmp_path, monkeypatch):
     store = _store_with_candles(tmp_path, monkeypatch, _prices(seed=4, hours=24 * 90))
-    last = pd.Timestamp(json.loads(store.read(manifest_key("btc-usd-1m")))["end"])
-    recent = load_dataset(store, "btc-usd-1m", start=last - pd.Timedelta(days=HISTORY_DAYS), columns=["time", "close"])
+    last = pd.Timestamp(json.loads(store.read(manifest_key("btc-usdt-1m")))["end"])
+    recent = load_dataset(store, "btc-usdt-1m", start=last - pd.Timedelta(days=HISTORY_DAYS), columns=["time", "close"])
     assert list(recent.columns) == ["time", "close"]
     assert recent["time"].min() >= last.floor("D") - pd.Timedelta(days=HISTORY_DAYS)
     assert len(recent) < 24 * (HISTORY_DAYS + 1)
@@ -143,14 +143,49 @@ def test_derive_recent_run_matches_full_run(tmp_path, monkeypatch):
     close = _prices(seed=5, hours=24 * 420)
     store = _store_with_candles(tmp_path, monkeypatch, close)
     assert main(["derive", "--full"]) == 0
-    hourly_full, state_full = load_dataset(store, "btc-usd-1h"), load_dataset(store, "market-state")
+    hourly_full, state_full = load_dataset(store, "btc-usdt-1h"), load_dataset(store, "market-state")
     assert len(hourly_full) == len(close) and state_full["regime"].notna().sum() > 24 * 200
 
     assert main(["derive"]) == 0  # recalcula só os últimos dias, lendo um ano de velas de 1 hora
-    hourly, state = load_dataset(store, "btc-usd-1h"), load_dataset(store, "market-state")
+    hourly, state = load_dataset(store, "btc-usdt-1h"), load_dataset(store, "market-state")
     pd.testing.assert_frame_equal(hourly, hourly_full)
     assert state["time"].equals(state_full["time"])
     numeric = [c for c in market.STATE_COLUMNS if c not in ("time", "volatility_state", "regime")]
     assert np.allclose(state[numeric].astype(float), state_full[numeric].astype(float), atol=0.011, equal_nan=True)
     assert state["regime"].fillna("").equals(state_full["regime"].fillna(""))
     assert json.loads(store.read(latest_key("market-state")))["data"][0]["regime"] in ("bull", "bear")
+
+
+def test_full_recompute_drops_news_of_moves_that_no_longer_exist(tmp_path, monkeypatch):
+    from wimcg.cli import NEWS_DONE_KEY
+
+    close = _prices(seed=3, hours=24 * 90)
+    close[close.index >= close.index[-24 * 3]] *= 0.90
+    store = _store_with_candles(tmp_path, monkeypatch, close)
+    assert main(["moves", "--full"]) == 0
+    move = load_dataset(store, "big-moves").iloc[-1]
+    gone = pd.Timestamp("2020-01-01T00:00Z")  # movimento de outra fonte de preço, que não existe aqui
+    news = pd.DataFrame({
+        "time": [move["time"], gone],
+        "move_time": [move["time"], gone],
+        "scale_hours": [move["scale_hours"], 24],
+        "phase": "during",
+        "url": ["https://example.com/a", "https://example.com/b"],
+    })
+    write_dataset(store, catalog.get("move-news"), news)
+    store.write(NEWS_DONE_KEY, json.dumps([f"{move['time']:%Y-%m-%dT%H:%MZ}|{move['scale_hours']}|during", "2020-01-01T00:00Z|24|during"]).encode())
+
+    assert main(["moves", "--full"]) == 0
+    kept = load_dataset(store, "move-news")
+    assert kept["url"].tolist() == ["https://example.com/a"]
+    assert json.loads(store.read(NEWS_DONE_KEY)) == [f"{move['time']:%Y-%m-%dT%H:%MZ}|{move['scale_hours']}|during"]
+
+
+def test_purge_removes_whole_tables(tmp_path, monkeypatch):
+    store = _store_with_candles(tmp_path, monkeypatch, _prices(seed=6, hours=48))
+    store.write("models/current.json", b"{}")
+    assert main(["purge", "btc-usdt-1m", "models/"]) == 0
+    assert store.read(manifest_key("btc-usdt-1m")) is None
+    assert not (tmp_path / "parquet" / "btc-usdt-1m").exists() and store.read("models/current.json") is None
+    catalog_json = json.loads(store.read("json/catalog.json"))
+    assert {d["id"]: d["coverage"]["start"] for d in catalog_json["datasets"]}["btc-usdt-1m"] is None

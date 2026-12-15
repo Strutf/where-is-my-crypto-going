@@ -37,8 +37,7 @@ Mesmo esquema do Future Space, todo em planos gratuitos. Nenhum servidor roda co
 ```mermaid
 flowchart LR
     subgraph Fontes
-        CB["Coinbase<br/>velas de 1 min"]
-        FG["alternative.me<br/>Fear & Greed"]
+        BN["Binance Vision<br/>velas de 1 min"]
         GD["GDELT<br/>notícias do mundo"]
     end
     subgraph Actions["GitHub Actions (a cada 15 min)"]
@@ -58,8 +57,9 @@ flowchart LR
 
 **Granularidade e frequência:**
 
-- **Dados de preço:** granularidade de 1 minuto. A Coinbase guarda o histórico de velas, então
-  cada coleta busca todos os minutos desde a anterior, sem lacunas.
+- **Dados de preço:** granularidade de 1 minuto. O histórico vem dos arquivos do Binance Vision; as
+  velas do dia corrente vêm do endereço público de dados de mercado da Binance e são trocadas
+  pelas do arquivo diário quando ele sai.
 - **Coletas e previsões:** a cada 15 minutos, que é o ritmo do GDELT. Previsões a cada minuto
   exigiriam um servidor ligado o tempo todo, fora do esquema gratuito.
 
@@ -67,7 +67,7 @@ flowchart LR
 
 | Fase | O que entrega | Situação |
 |---|---|---|
-| **1. Dados e grandes movimentos** | coleta do preço (1 min) e do Fear & Greed; detecção dos grandes movimentos; notícias de antes, durante e depois de cada um | **implementada** |
+| **1. Dados e grandes movimentos** | coleta do preço (1 min); detecção dos grandes movimentos; notícias de antes, durante e depois de cada um | **implementada** |
 | 2. Mais variáveis | notícias e clima global ao vivo pelos arquivos brutos do GDELT; derivativos (financiamento, contratos em aberto); blockchain (mempool.space); macro (FRED) | planejada |
 | 3. Modelo de direção | probabilidade de alta em 1 h, 4 h e 24 h, e retorno previsto; avaliação contra as referências | **primeira comparação feita** (ver abaixo) |
 | 4. API e site | previsões ao vivo, linha do tempo "o que moveu o Bitcoin", verificação pública | planejada |
@@ -76,19 +76,26 @@ flowchart LR
 
 | Dataset | Fonte | O que fornece | Cadência | Cobertura |
 |---|---|---|---|---|
-| `btc-usd-1m` | [Coinbase Exchange](https://docs.cdp.coinbase.com/exchange/reference/exchangerestapi_getproductcandles) | abertura, máxima, mínima, fechamento e volume do BTC-USD | 1 min | jul/2015– |
-| `fear-greed` | [alternative.me](https://alternative.me/crypto/fear-and-greed-index/) | índice de sentimento, de 0 (medo extremo) a 100 (ganância extrema) | 1 dia | fev/2018– |
-| `btc-usd-1h` | este projeto | as velas de 1 minuto agrupadas por hora (o que o gráfico do site lê) | 1 h | jul/2015– |
-| `market-state` | este projeto | estado do mercado a cada hora: volatilidade contra o último ano, regime de alta ou baixa, queda desde o pico | 1 h | jul/2015– |
-| `big-moves` | este projeto | grandes movimentos detectados nas velas | evento | jul/2015– |
+| `btc-usdt-1m` | [Binance Vision](https://data.binance.vision/) | abertura, máxima, mínima, fechamento e volume do BTC/USDT | 1 min | ago/2017– |
+| `btc-usdt-1h` | este projeto | as velas de 1 minuto agrupadas por hora (o que o gráfico do site lê) | 1 h | ago/2017– |
+| `market-state` | este projeto | estado do mercado a cada hora: volatilidade contra o último ano, regime de alta ou baixa, queda desde o pico | 1 h | ago/2017– |
+| `big-moves` | este projeto | grandes movimentos detectados nas velas | evento | set/2017– |
 | `move-news` | [GDELT DOC 2.0](https://blog.gdeltproject.org/gdelt-doc-2-0-api-debuts/) | notícias em inglês sobre bitcoin e cripto em torno de cada movimento | evento | a depender da cobertura do GDELT |
 | `gkg-hourly` | [GDELT GKG](https://www.gdeltproject.org/data.html#rawdatafiles) | notícias por hora: total, tom médio, as de bitcoin e as de assuntos do mundo (juros, bolsas, regulação, ataques hackers, guerras, sanções) | 1 h | fev/2015– |
 | `btc-news` | [GDELT GKG](https://www.gdeltproject.org/data.html#rawdatafiles) | cada notícia marcada com o tema de bitcoin: título, endereço, veículo, idioma, tom e assuntos | 15 min | nov/2026– |
 
 Todas são gratuitas e não exigem cadastro.
 
-A API ao vivo da Binance bloqueia endereços dos EUA, onde rodam os servidores do GitHub
-Actions. Por isso, o preço vem da Coinbase, que tem histórico desde 2015.
+O preço vinha da Coinbase até 15/12/2026. Os termos de dados de mercado dela proíbem redistribuir
+os dados e o que deriva deles, exibi-los num site e usá-los para treinar modelos sem autorização
+por escrito; por isso a fonte passou a ser o Binance Vision, que publica o histórico sob CC BY-NC-SA
+4.0. O par é BTC/USDT: o USDT é atrelado ao dólar, mas não é o dólar. A API principal da Binance
+recusa os servidores do GitHub Actions (nos EUA); os arquivos do Binance Vision e o endereço só de
+dados de mercado (data-api.binance.vision) respondem normalmente (testado em
+`.github/workflows/binance-probe.yml`).
+
+O índice Fear & Greed da alternative.me fica fora do dataset: os termos dela não autorizam
+redistribuir os valores. A pesquisa local o baixa direto da fonte (`wimcg ml-data`).
 
 ## Metodologia
 
@@ -157,6 +164,9 @@ e acordos de paz. Isso permite medir o "clima global" a cada 15 minutos como var
 modelo.
 
 ### Primeira comparação de modelos (fase 3)
+
+> Os números abaixo foram calculados com os preços da Coinbase, antes da troca de fonte, e serão
+> refeitos com os da Binance.
 
 Três famílias de modelos, avaliadas mês a mês de jan/2019 a out/2026, cada uma treinada só com os
 3 anos anteriores ao mês testado: gradient boosting, uma rede neural densa e uma rede recorrente
@@ -262,8 +272,7 @@ cd where-is-my-crypto-going
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev,hf]"
 
-wimcg backfill btc-usd-1m --start 2015-07-20     # histórico de 1 min (demorado: ~20 mil requisições)
-wimcg backfill fear-greed --start 2018-02-01
+wimcg backfill btc-usdt-1m --start 2017-08-17    # histórico de 1 min (arquivos mensais do Binance Vision)
 wimcg update                                     # dados recentes
 wimcg derive                                     # velas de 1 h, grandes movimentos e estado do mercado
 wimcg news --limit 20                            # notícias dos 20 maiores movimentos pendentes
@@ -282,13 +291,13 @@ O código é distribuído sob a licença [MIT](LICENSE). Os dados seguem a licen
 tabela, descrita na [página do dataset](https://huggingface.co/datasets/Strutf/where-is-my-crypto-going)
 (seção "Licenças e fontes", gerada por `src/wimcg/card.py`):
 
-- o que o projeto calcula (grandes movimentos, estado do mercado, contagens de notícias por hora,
-  previsões, verificações, modelos e relatórios): [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/);
-- preços e volumes da Coinbase: sujeitos aos
-  [Market Data Terms of Use](https://www.coinbase.com/legal/market_data) da Coinbase; o projeto não
-  concede direitos sobre eles;
-- Fear & Greed: [regras da alternative.me](https://alternative.me/crypto/fear-and-greed-index/),
-  que exigem citar a fonte de forma visível;
+- preços do Binance Vision e tudo o que o projeto calcula a partir deles (velas por hora, estado
+  do mercado, grandes movimentos, previsões, verificações e modelos):
+  [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), como exigem a licença e os
+  [termos do Binance Vision](https://data.binance.vision/Binance_Vision-Terms_of_Use.pdf): uso não
+  comercial, crédito ao Binance Vision e a mesma licença nos derivados. O projeto não tem relação
+  com a Binance;
+- contagens de notícias por hora, calculadas pelo projeto: [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/);
 - GDELT: uso e redistribuição livres com citação ao [GDELT Project](https://www.gdeltproject.org/)
   e link para o site. Os títulos das notícias pertencem aos veículos originais.
 

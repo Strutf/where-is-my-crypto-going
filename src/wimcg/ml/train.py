@@ -60,9 +60,10 @@ def load_table(store) -> tuple[pd.DataFrame, dict[str, list[str]]]:
     from wimcg.cli import load_dataset
 
     table, groups = features.build(
-        load_dataset(store, "btc-usd-1h"),
+        load_dataset(store, "btc-usdt-1h"),
         load_dataset(store, "market-state"),
-        load_dataset(store, "fear-greed"),
+        # O Fear & Greed não fica no dataset, e os modelos publicados não o usam.
+        features.NO_FEAR_GREED,
         load_dataset(store, "gkg-hourly"),
     )
     return volatility.add_columns(table), groups

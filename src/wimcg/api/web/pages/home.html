@@ -62,7 +62,7 @@
     document.querySelectorAll("[data-range]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.range === String(hours)));
     msg.hidden = false; msg.textContent = t("loading");
     try {
-      const body = await getJson(`/v1/datasets/btc-usd-1h/data?${window_(hours)}&fields=close`);
+      const body = await getJson(`/v1/datasets/btc-usdt-1h/data?${window_(hours)}&fields=close`);
       if (body.data.length < 2) { msg.textContent = t("no_data"); return; }
       msg.hidden = true;
       chart.setData(body.data, { hourLabels: hours <= 24 });

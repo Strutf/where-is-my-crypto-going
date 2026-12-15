@@ -9,7 +9,7 @@ import pytest
 from tests.test_ml import _inputs
 from wimcg import catalog, market
 from wimcg.cli import load_dataset, main
-from wimcg.ml import serve
+from wimcg.ml import features, serve
 from wimcg.ml import train as train_mod
 from wimcg.pipeline.writer import write_dataset
 from wimcg.storage import LocalStorage
@@ -17,10 +17,9 @@ from wimcg.storage import LocalStorage
 HOURS = 24 * 400
 
 
-def _write(store, hourly, fear_greed, news):
-    write_dataset(store, catalog.get("btc-usd-1h"), hourly)
+def _write(store, hourly, news):
+    write_dataset(store, catalog.get("btc-usdt-1h"), hourly)
     write_dataset(store, catalog.get("market-state"), market.state(hourly))
-    write_dataset(store, catalog.get("fear-greed"), fear_greed)
     write_dataset(store, catalog.get("gkg-hourly"), news)
 
 
@@ -32,9 +31,9 @@ def store(tmp_path, monkeypatch):
     monkeypatch.setenv("FS_STORAGE", "local")
     monkeypatch.setenv("FS_DATA_DIR", str(tmp_path))
     store = LocalStorage(tmp_path)
-    hourly, fear_greed, news = _inputs(7)
+    hourly, _fear_greed, news = _inputs(7)
     # Guarda as últimas 30 horas para "acontecerem" depois da previsão.
-    _write(store, hourly.iloc[:-30], fear_greed, news)
+    _write(store, hourly.iloc[:-30], news)
     store.later = hourly.iloc[-30:]
     return store
 
@@ -47,11 +46,11 @@ def test_train_predict_once_and_verify(store, monkeypatch):
     report = serve.current_report(store)
     assert report["evaluation"]["period"] == ["2024-12", "2025-01"]
     # Revisão 2: regularização escolhida por horizonte, registrada no relatório.
-    assert report["model_version"].startswith("v1.2-")
+    assert report["model_version"].startswith(f"v{features.FEATURE_VERSION}.2-")
     assert set(report["reproducibility"]["hyperparameters"]["direction"]["choice"]) == {"1", "4", "24"}
     assert set(report["evaluation"]["direction"]) == {"1", "4", "24"}
 
-    last_hour = load_dataset(store, "btc-usd-1h")["time"].max()
+    last_hour = load_dataset(store, "btc-usdt-1h")["time"].max()
     now = last_hour + pd.Timedelta(hours=1, minutes=5)
     rows = serve.predict(store, now=now)
     assert rows["time"].unique().tolist() == [last_hour + pd.Timedelta(hours=1)]
@@ -71,10 +70,10 @@ def test_train_predict_once_and_verify(store, monkeypatch):
     assert serve.predict(store, now=now + pd.Timedelta(minutes=15)).empty
 
     # O tempo passa: chegam as velas seguintes, e as previsões vencidas são conferidas.
-    write_dataset(store, catalog.get("btc-usd-1h"), store.later)
+    write_dataset(store, catalog.get("btc-usdt-1h"), store.later)
     checked = serve.verify(store, now=now + pd.Timedelta(days=2)).set_index("horizon_hours")
     assert sorted(checked.index) == [1, 4, 24]
-    close = pd.concat([load_dataset(store, "btc-usd-1h")]).set_index("time")["close"]
+    close = pd.concat([load_dataset(store, "btc-usdt-1h")]).set_index("time")["close"]
     for h in (1, 4, 24):
         expected = (close[last_hour + pd.Timedelta(hours=h)] / close[last_hour] - 1) * 100
         assert checked.loc[h, "observed_return_pct"] == pytest.approx(expected, abs=1e-3)
@@ -92,13 +91,13 @@ def test_old_models_without_bands_still_predict(store, monkeypatch):
     bundle = serve.load_bundle(store)
     old = {k: v for k, v in bundle.items() if k not in ("bands", "calibration")}
     monkeypatch.setattr(serve, "load_bundle", lambda _store: old)
-    last_hour = load_dataset(store, "btc-usd-1h")["time"].max()
+    last_hour = load_dataset(store, "btc-usdt-1h")["time"].max()
     rows = serve.predict(store, now=last_hour + pd.Timedelta(hours=1, minutes=5))
     assert (rows["prob_up"] == rows["prob_up_raw"]).all() and "range_low_90" not in rows
 
 
 def test_stale_data_is_not_predicted(store):
-    last_hour = load_dataset(store, "btc-usd-1h")["time"].max()
+    last_hour = load_dataset(store, "btc-usdt-1h")["time"].max()
     with pytest.raises(RuntimeError, match="parados"):
         serve.predict(store, now=last_hour + pd.Timedelta(hours=6))
 

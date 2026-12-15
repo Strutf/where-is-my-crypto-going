@@ -28,7 +28,11 @@ compra ou venda.
 - **Idioma:** textos, comentários e documentação em português. O código (nomes de variáveis e
   funções) fica em inglês, como já está.
 - **Fontes externas:** antes de depender de uma fonte, teste-a de verdade, dos servidores do
-  GitHub Actions quando ela for rodar lá. Ver os achados em `docs/contexto.md`.
+  GitHub Actions quando ela for rodar lá, e **leia os termos de uso dela** (redistribuição,
+  exibição num site, obras derivadas, treino de modelos). Ver os achados em `docs/contexto.md`.
+- **Licenças dos dados:** os preços vêm do Binance Vision (CC BY-NC-SA 4.0): tudo o que deriva
+  deles fica sob CC BY-NC-SA 4.0, com crédito ao Binance Vision, e o projeto não pode ter uso
+  comercial. O Fear & Greed não pode ir para o dataset (termos da alternative.me).
 - **Infraestrutura:** tudo em planos gratuitos (GitHub Actions público, Hugging Face, Vercel).
   Não introduzir serviços pagos sem perguntar.
 - **Honestidade nos resultados:** nunca inventar números. Toda métrica sai de um comando do
@@ -40,7 +44,7 @@ compra ou venda.
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev,hf]"
 wimcg update                                  # dados recentes
-wimcg backfill btc-usd-1m --start 2015-07-20  # histórico (blocos de 30 dias)
+wimcg backfill btc-usdt-1m --start 2017-08-17 # histórico (arquivos do Binance Vision, blocos de 90 dias)
 wimcg derive                                  # velas de 1 h, grandes movimentos e estado do mercado (--full: histórico inteiro)
 wimcg news --limit 20                         # notícias dos maiores movimentos (GDELT); --quick para na 1ª recusa
 wimcg gkg-sql --start 2015-02-19 --end 2021-01-01   # consulta do BigQuery (notícias por hora)
@@ -61,7 +65,8 @@ ruff check src tests && pytest -q
 
 - `src/wimcg/catalog.py`: datasets, com campos, chave, partição e se a fonte é crítica.
 - `src/wimcg/pipeline/`:
-  - `connectors/`: um conector por fonte, com a assinatura `(client, start, end) -> DataFrame`;
+  - `connectors/`: um conector por fonte, com a assinatura `(client, start, end) -> DataFrame`
+    (`binance.py`: arquivos do Binance Vision e, no dia corrente, data-api.binance.vision);
   - `writer.py`: gravação idempotente em Parquet/JSON;
   - `http.py`: cliente HTTP com novas tentativas.
 - `src/wimcg/moves.py`: detecção dos grandes movimentos.
@@ -96,6 +101,9 @@ ruff check src tests && pytest -q
 - `research/gkg_gaps.py`: estimativa das horas incompletas no histórico do BigQuery (~26%).
   A lacuna foi aceita por enquanto e está descrita no README e em `docs/contexto.md`.
 - `.github/workflows/train.yml`: treino mensal (dia 1), com a trava de publicação.
+- `.github/workflows/migrate-binance.yml`: troca única da Coinbase pela Binance (apaga os dados
+  antigos, recarrega, recalcula e compacta o histórico do dataset). `wimcg purge` e
+  `wimcg hf-clean` são os comandos por trás.
 - `.github/workflows/ingest.yml`: coleta a cada 15 min (disparada pelo cron-job.org), previsão e
   verificação, mais
   carga histórica por `workflow_dispatch` (`backfill`, `desde`, `ate`; `backfill: gkg-history`

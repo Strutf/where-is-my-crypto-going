@@ -25,10 +25,11 @@
     "api": "API aberta",
     "data": "Dados no Hugging Face",
     "code": "Código no GitHub",
-    "author": "Feito por"
+    "author": "Feito por",
+    "sources": "Preços: Binance Vision (CC BY-NC-SA 4.0). Notícias: The GDELT Project."
   },
   "home": {
-    "btc_label": "Bitcoin · BTC-USD · Coinbase",
+    "btc_label": "Bitcoin · BTC/USDT · Binance",
     "range_label": "Período mostrado",
     "r1d": "1 dia",
     "r7d": "7 dias",
@@ -83,8 +84,8 @@
     "p1": "Where Is My Crypto Going? é um projeto aberto de estudo e pesquisa de Victor Miranda Florido (Universidade Federal Fluminense). Ele faz uma pergunta simples: dados públicos conseguem dizer para onde o Bitcoin vai nas próximas horas? Tudo pode ser conferido: os dados, o código e cada previsão já feita.",
     "p2": "Até agora a resposta é quase sempre não para a direção do preço, e o site mostra isso abertamente. Já o tamanho das oscilações dá para prever com alguma utilidade.",
     "data_h": "Dados",
-    "data_price": "Preço: velas do BTC-USD na Coinbase, minuto a minuto desde julho de 2015, agrupadas por hora.",
-    "data_fg": "Sentimento: o índice Fear & Greed de cripto, da alternative.me, diário desde fevereiro de 2018.",
+    "data_price": "Preço: velas do BTC/USDT do Binance Vision, minuto a minuto desde agosto de 2017, agrupadas por hora (licença CC BY-NC-SA 4.0). O USDT é uma moeda digital atrelada ao dólar, por isso os preços aparecem em dólares. Este projeto não tem relação com a Binance.",
+    "data_fg": "Sentimento, só na pesquisa: o índice Fear & Greed de cripto, da alternative.me, diário desde fevereiro de 2018. Ele não faz parte dos dados nem dos modelos publicados.",
     "data_news": "Notícias: contagem e tom das notícias sobre Bitcoin e sobre assuntos do mundo (juros, bolsas, regulação, ataques hackers, guerras, sanções), hora a hora desde 2015, do Projeto GDELT.",
     "data_gap": "Lacuna conhecida: antes de 16 de novembro de 2026, as contagens de notícias por hora vêm da cópia do GDELT no Google BigQuery, que não tem arquivos inteiros em cerca de um quarto das horas. Dessa data em diante, os arquivos são lidos direto e estão completos.",
     "model_h": "Como as previsões são feitas",
