@@ -33,8 +33,9 @@ nn = ["torch>=2.5"]
 # Pesquisa (workflow research e local): GARCH como referência da volatilidade.
 research = ["arch>=7"]
 dev = [
-    "where-is-my-crypto-going[pipeline,api]",
+    "where-is-my-crypto-going[pipeline,api,hf]",
     # Os testes do treino usam o scikit-learn e o arch (GARCH); o PyTorch (pesado) não é necessário.
+    # O hf entra pelos testes do armazenamento no Hugging Face (sem rede).
     "scikit-learn>=1.5",
     "arch>=7",
     "pytest>=8",
