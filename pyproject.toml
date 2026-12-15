@@ -34,8 +34,9 @@ nn = ["torch>=2.5"]
 research = ["arch>=7"]
 dev = [
     "where-is-my-crypto-going[pipeline,api]",
-    # Os testes do treino usam o scikit-learn; o PyTorch (pesado) não é necessário para eles.
+    # Os testes do treino usam o scikit-learn e o arch (GARCH); o PyTorch (pesado) não é necessário.
     "scikit-learn>=1.5",
+    "arch>=7",
     "pytest>=8",
     "ruff>=0.6",
 ]
