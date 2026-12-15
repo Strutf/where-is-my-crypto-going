@@ -1,0 +1,37 @@
+name: binance-probe
+
+# Teste das fontes de preço da Binance a partir dos servidores do GitHub Actions (nos EUA),
+# antes de a coleta depender delas (ver docs/contexto.md): os arquivos do Binance Vision
+# (histórico, um por mês e um por dia) e o endereço só de dados de mercado (ao vivo). A API
+# principal entra só para comparação, porque costuma recusar endereços dos EUA.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Consultar a Binance
+        run: |
+          set -u
+          ontem=$(date -u -d yesterday +%Y-%m-%d)
+          agora_ms=$(( $(date -u +%s) * 1000 ))
+          desde_ms=$(( agora_ms - 3 * 3600 * 1000 ))
+          base=https://data.binance.vision/data/spot
+          testar() {
+            nome=$1; url=$2
+            linha=$(curl -s -m 60 -o resp -w "%{http_code} %{size_download}B %{time_total}s" "$url")
+            echo "$nome: $linha" | tee -a resumo.txt
+          }
+          testar "mensal 2017-08" "$base/monthly/klines/BTCUSDT/1m/BTCUSDT-1m-2017-08.zip"
+          testar "mensal 2026-11" "$base/monthly/klines/BTCUSDT/1m/BTCUSDT-1m-2026-11.zip"
+          testar "diário $ontem" "$base/daily/klines/BTCUSDT/1m/BTCUSDT-1m-$ontem.zip"
+          testar "checksum $ontem" "$base/daily/klines/BTCUSDT/1m/BTCUSDT-1m-$ontem.zip.CHECKSUM"
+          testar "data-api klines (3 h)" "https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=1m&startTime=$desde_ms&limit=1000"
+          python3 -c "import json; d=json.load(open('resp')); print('  velas:', len(d), 'primeira:', d[0][0], 'última:', d[-1][0])" | tee -a resumo.txt || true
+          testar "api.binance.com klines" "https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1m&limit=3"
+          { echo '## Binance dos servidores do GitHub'; echo; echo '```'; cat resumo.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
